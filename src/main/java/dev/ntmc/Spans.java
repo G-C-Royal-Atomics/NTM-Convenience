@@ -25,9 +25,9 @@ final class Spans {
     static List<BlockPos> plan(Level world,BlockPos start,BlockPos end,Routes.Kind kind,Mounts mounts){
         if(!Routes.free(world,start,kind)||!Routes.free(world,end,kind))return List.of();
         if(start.equals(end))return List.of(start);
-        if(kind.pole() && start.getY()!=end.getY())return List.of();
         int range=switch(kind){case ANCHOR,CONNECTOR->10;case LARGE,SUPER_CONNECTOR->100;case MEDIUM->45;default->25;};
         int min=kind==Routes.Kind.LARGE?6:1;
+        if(kind.pole() && horizontalSqr(start,end)<min*min)return List.of();
         double distance=Math.sqrt(mounts.distanceSqr(world,start,end));
         if(distance<min && !kind.connector())return List.of();
         int count=(int)Math.ceil(distance/range);
@@ -38,11 +38,35 @@ final class Spans {
             var p=BlockPos.containing(start.getX()+0.5+f*(end.getX()-start.getX()),
                 start.getY()+0.5+f*(end.getY()-start.getY()),start.getZ()+0.5+f*(end.getZ()-start.getZ()));
             var prev=direct.getLast();
-            if(mounts.distanceSqr(world,prev,p)>range*range || !Routes.free(world,p,kind)||!clear(world,prev,p,kind))break;
+            if((kind.pole() && horizontalSqr(prev,p)<min*min) || mounts.distanceSqr(world,prev,p)>range*range || !Routes.free(world,p,kind)||!clear(world,prev,p,kind))break;
             direct.add(p);
         }
         if(direct.getLast().equals(end))return direct;
-        var path=Routes.path(world,start,end,kind);
+        if(kind.pole()){
+            var terrain=new ArrayList<BlockPos>();
+            terrain.add(start);
+            int dx=end.getX()-start.getX(),dz=end.getZ()-start.getZ();
+            int steps=Math.max(Math.abs(dx),Math.abs(dz));
+            for(int i=1;i<steps;i++){
+                double f=(double)i/steps;
+                var p=BlockPos.containing(start.getX()+0.5+dx*f,start.getY()+0.5+(end.getY()-start.getY())*f,start.getZ()+0.5+dz*f);
+                if(!world.hasChunkAt(p))continue;
+                for(int h=0;h<=range;h++){
+                    if(Routes.free(world,p.below(h),kind)){terrain.add(p.below(h));break;}
+                    if(h>0 && Routes.free(world,p.above(h),kind)){terrain.add(p.above(h));break;}
+                }
+            }
+            terrain.add(end);
+            var spans=compress(world,terrain,kind,mounts,range,min);
+            if(!spans.isEmpty())return spans;
+        }
+        return compress(world,Routes.path(world,start,end,kind),kind,mounts,range,min);
+    }
+    private static double horizontalSqr(BlockPos a,BlockPos b){
+        double dx=a.getX()-b.getX(),dz=a.getZ()-b.getZ();
+        return dx*dx+dz*dz;
+    }
+    private static List<BlockPos> compress(Level world,List<BlockPos> path,Routes.Kind kind,Mounts mounts,int range,int min){
         int n=path.size();
         if(n<2)return List.of();
         int[] best=new int[n],back=new int[n];
@@ -53,7 +77,7 @@ final class Spans {
             if(best[i]>=best[j] || best[i]==Integer.MAX_VALUE)continue;
             var a=path.get(i);var b=path.get(j);
             double d=mounts.distanceSqr(world,a,b);
-            if((!kind.connector() && d<min*min)||d>range*range)continue;
+            if((!kind.connector() && (kind.pole()?horizontalSqr(a,b):d)<min*min)||d>range*range)continue;
             double cost=length[i]+Math.sqrt(d);
             if(best[i]+1==best[j] && cost>=length[j])continue;
             if(!clear(world,a,b,kind))continue;
@@ -64,7 +88,7 @@ final class Spans {
         if(best[n-1]==Integer.MAX_VALUE)return List.of();
         var result=new ArrayList<BlockPos>();
         for(int i=n-1;i>0;i=back[i])result.add(path.get(i));
-        result.add(start);
+        result.add(path.getFirst());
         Collections.reverse(result);
         return result;
     }

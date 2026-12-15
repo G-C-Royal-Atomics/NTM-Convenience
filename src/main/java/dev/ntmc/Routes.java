@@ -57,7 +57,6 @@ public final class Routes {
     record Node(BlockPos pos,int cost,int score,Node prev){}
     static List<BlockPos> path(Level level,BlockPos from,BlockPos to,Kind kind){
         if(from.distManhattan(to)>=256 || !free(level,from,kind)||!free(level,to,kind))return List.of();
-        if(kind.pole() && from.getY()!=to.getY())return List.of();
         var queue=new PriorityQueue<Node>(Comparator.comparingInt(Node::score).thenComparingInt(n->-n.cost));
         var costs=new HashMap<BlockPos,Integer>();
         queue.add(new Node(from,0,0,null));
@@ -74,11 +73,16 @@ public final class Routes {
             for(Direction dir:Direction.values()){
                 if(kind.pole() && dir.getAxis().isVertical())continue;
                 BlockPos p=n.pos.relative(dir);
+                if(kind.pole() && !free(level,p,kind)){
+                    if(free(level,p.above(),kind))p=p.above();
+                    else if(free(level,p.below(),kind))p=p.below();
+                    else continue;
+                }
                 int cost=n.cost+1024+(dir.getAxis().isVertical()?1:0);
                 if(n.prev!=null && !n.prev.pos.relative(dir).equals(n.pos))cost+=3;
                 if(cost>=costs.getOrDefault(p,Integer.MAX_VALUE)||!free(level,p,kind))continue;
                 costs.put(p,cost);
-                queue.add(new Node(p,cost,cost+p.distManhattan(to)*1024,n));
+                queue.add(new Node(p,cost,cost+(p.distManhattan(to)-(kind.pole()?Math.abs(p.getY()-to.getY()):0))*1024,n));
             }
         }
         return List.of();
