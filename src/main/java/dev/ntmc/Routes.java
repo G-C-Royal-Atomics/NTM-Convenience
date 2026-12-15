@@ -1,0 +1,231 @@
+package dev.ntmc;
+
+import java.util.*;
+import com.hbm.blocks.network.*;
+import com.hbm.blocks.network.pneumatic.*;
+import com.hbm.items.ModDataComponents;
+import com.hbm.items.tool.ConveyorRunData;
+import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.*;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import com.hbm.blocks.multiblock.MultiblockSurface;
+import com.hbm.blockentity.network.BlockEntityPylonBase;
+import dev.ntmc.mixin.*;
+
+@EventBusSubscriber(modid="ntmconvenience")
+public final class Routes {
+    enum Kind { LINE, ANCHOR, POLE, MEDIUM, LARGE, CONNECTOR, SUPER_CONNECTOR;
+        boolean connector(){return this==CONNECTOR || this==SUPER_CONNECTOR;}
+        boolean pole(){return this==POLE || this==MEDIUM || this==LARGE;} }
+    static Kind kind(Item item){
+        if(!(item instanceof BlockItem bi))return null;
+        var b=bi.getBlock();
+        if(b instanceof ConnectorBlock)return BuiltInRegistries.ITEM.getKey(item).getPath().equals("red_connector_super")
+            ? Kind.SUPER_CONNECTOR : Kind.CONNECTOR;
+        if(b instanceof PylonLargeBlock)return Kind.LARGE;
+        if(b instanceof PylonMediumBlock)return Kind.MEDIUM;
+        if(b instanceof PylonBlock)return Kind.POLE;
+        if(b instanceof FluidPipeAnchorBlock || b instanceof PneumoPipeAnchorBlock)return Kind.ANCHOR;
+        if(b instanceof CableBlock || b instanceof CableConductorBlockBase ||
+           b instanceof FluidPipeBlock || b instanceof FluidDuctGaugeBlock || b instanceof FluidDuctPaintableBlock ||
+           b instanceof PneumoTubeBlock || b instanceof PneumoTubePaintableBlock)return Kind.LINE;
+        var key=BuiltInRegistries.ITEM.getKey(item);
+        if(!key.getNamespace().equals("hbm"))return null;
+        return switch(key.getPath()){
+            case "gas_duct","gas_duct_solid","oil_duct","oil_duct_solid","oc_cable_paintable","oil_pipe" -> Kind.LINE;
+            default -> null;
+        };
+    }
+    static boolean free(Level level,BlockPos p,Kind kind){
+        if(level.isOutsideBuildHeight(p)|| !level.getWorldBorder().isWithinBounds(p)||!level.hasChunkAt(p)||!level.isEmptyBlock(p))return false;
+        if(kind.pole()){
+            if(!level.getBlockState(p.below()).isFaceSturdy(level,p.below(),Direction.UP))return false;
+            for(int i=1;i<(kind==Kind.LARGE?16:5);i++)if(level.isOutsideBuildHeight(p.above(i))||!level.isEmptyBlock(p.above(i)))return false;
+        }
+        return true;
+    }
+    record Node(BlockPos pos,int cost,int score,Node prev){}
+    static List<BlockPos> path(Level level,BlockPos from,BlockPos to,Kind kind){
+        if(from.distManhattan(to)>=256 || !free(level,from,kind)||!free(level,to,kind))return List.of();
+        if(kind.pole() && from.getY()!=to.getY())return List.of();
+        var queue=new PriorityQueue<Node>(Comparator.comparingInt(Node::score).thenComparingInt(n->-n.cost));
+        var costs=new HashMap<BlockPos,Integer>();
+        queue.add(new Node(from,0,0,null));
+        costs.put(from,0);
+        for(int visited=0;!queue.isEmpty() && visited<3000;visited++){
+            Node n=queue.remove();
+            if(n.cost!=costs.get(n.pos))continue;
+            if(n.pos.equals(to)){
+                var result=new ArrayList<BlockPos>();
+                for(;n!=null;n=n.prev)result.add(n.pos);
+                Collections.reverse(result);
+                return result.size()<=256?result:List.of();
+            }
+            for(Direction dir:Direction.values()){
+                if(kind.pole() && dir.getAxis().isVertical())continue;
+                BlockPos p=n.pos.relative(dir);
+                int cost=n.cost+1024+(dir.getAxis().isVertical()?1:0);
+                if(n.prev!=null && !n.prev.pos.relative(dir).equals(n.pos))cost+=3;
+                if(cost>=costs.getOrDefault(p,Integer.MAX_VALUE)||!free(level,p,kind))continue;
+                costs.put(p,cost);
+                queue.add(new Node(p,cost,cost+p.distManhattan(to)*1024,n));
+            }
+        }
+        return List.of();
+    }
+    static net.minecraft.core.component.DataComponentType<ConveyorRunData> runKey(){return ModDataComponents.CONVEYOR_RUN.get();}
+
+    static boolean needsWrench(Item item){
+        if(!(item instanceof BlockItem block))return false;
+        var b=block.getBlock();
+        if(b instanceof FluidDuctBlockBase || b instanceof PneumoTubeBlock ||
+            b instanceof PneumoTubePaintableBlock || b instanceof PneumoPipeAnchorBlock)return true;
+        return switch(BuiltInRegistries.ITEM.getKey(item).getPath()){
+            case "gas_duct","gas_duct_solid","oil_duct","oil_duct_solid","oil_pipe" -> true;
+            default -> false;
+        };
+    }
+    static int remaining(Player player){
+        var tool=player.getOffhandItem();
+        if(!tool.is(com.hbm.items.ModItems.WRENCH.get()))return 0;
+        if(player.getAbilities().instabuild || !tool.isDamageableItem())return Integer.MAX_VALUE;
+        return Math.max(0,tool.getMaxDamage()-tool.getDamageValue());
+    }
+    static boolean missingSpool(Player player,Kind kind){
+        return kind!=null && (kind.pole() || kind.connector())
+            && !player.getOffhandItem().is(com.hbm.items.ModItems.WIRING_RED_COPPER.get());
+    }
+    static int budget(Player player,ItemStack stack){
+        if(missingSpool(player,kind(stack.getItem())))return 0;
+        int limit=needsWrench(stack.getItem())?Math.min(256,remaining(player)):256;
+        return Math.min(limit,materialBudget(player,stack));
+    }
+    static int materialBudget(Player player,ItemStack stack){
+        if(player.getAbilities().instabuild)return 256;
+        int amount=0;
+        var sample=stack.copy();
+        sample.remove(runKey());
+        for(var slot:player.getInventory().items)
+            if(slot==stack || ItemStack.isSameItemSameComponents(slot,sample))amount+=slot.getCount();
+        return Math.min(256,amount);
+    }
+
+    @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event){
+        var player=event.getEntity();
+        if(player.level().isClientSide)return;
+        for(var slot:player.getInventory().items)clearInactive(player,slot);
+        clearInactive(player,player.getOffhandItem());
+        clearInactive(player,player.containerMenu.getCarried());
+    }
+    private static void clearInactive(Player player,ItemStack stack){
+        if(!stack.isEmpty() && stack!=player.getMainHandItem() && stack.has(runKey()) && kind(stack.getItem())!=null)stack.remove(runKey());
+    }
+    @SubscribeEvent public static void drop(net.neoforged.neoforge.event.entity.item.ItemTossEvent event){
+        var stack=event.getEntity().getItem();
+        if(stack.has(runKey()) && kind(stack.getItem())!=null)stack.remove(runKey());
+    }
+
+    @SubscribeEvent public static void click(PlayerInteractEvent.RightClickBlock event){
+        Player player=event.getEntity();
+        if(!player.mayBuild() || player.isSpectator())return;
+        var held=player.getItemInHand(event.getHand());
+        Kind kind=kind(held.getItem());
+        if(kind==null)return;
+        if(missingSpool(player,kind)){
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            if(!player.level().isClientSide){
+                held.remove(runKey());
+                player.inventoryMenu.broadcastChanges();
+                player.displayClientMessage(Component.translatable("ntmc.spool"),true);
+            }
+            return;
+        }
+        if(event.getHand()!=InteractionHand.MAIN_HAND)return;
+        var run=held.get(runKey());
+        if(run==null && player.isShiftKeyDown())return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if(!(player.level() instanceof ServerLevel world))return;
+        boolean pipe=needsWrench(held.getItem());
+        if(pipe && remaining(player)==0){
+            held.remove(runKey());
+            player.inventoryMenu.broadcastChanges();
+            player.displayClientMessage(Component.translatable("ntmc.wrench"),true);
+            return;
+        }
+        var hit=event.getHitVec();
+        var anchor=hit.getBlockPos();
+        var side=hit.getDirection();
+        if(run==null){
+            held.set(runKey(),new ConveyorRunData(anchor,side,budget(player,held)));
+            player.inventoryMenu.broadcastChanges();
+            player.displayClientMessage(Component.translatable("ntmc.start"),true);
+            return;
+        }
+        held.remove(runKey());
+        var nodes=NativePath.plan(world,player,run.anchor(),run.side(),anchor,side,kind);
+        if(pipe && remaining(player)<nodes.size()){
+            player.displayClientMessage(Component.translatable("ntmc.wear",nodes.size(),remaining(player)),true);
+            return;
+        }
+        if(nodes.isEmpty() || materialBudget(player,held)<nodes.size()){
+            player.displayClientMessage(Component.translatable("ntmc.failed"),true);
+            return;
+        }
+        var mounts=new Mounts(nodes.getFirst(),run.side(),nodes.getLast(),side,kind);
+        for(var pos:nodes)if(!world.mayInteract(player,pos)||!player.mayUseItemAt(pos,mounts.face(world,pos),held))return;
+        int count=build(world,player,nodes,kind,mounts);
+        player.inventoryMenu.broadcastChanges();
+        player.displayClientMessage(Component.translatable(count<0?"ntmc.link":"ntmc.done",Math.abs(count),nodes.size()),true);
+    }
+    static int build(ServerLevel world,Player player,List<BlockPos> nodes,Kind kind,Mounts mounts){
+        int count=0;
+        BlockPos prev=null;
+        var sample=player.getMainHandItem().copy();
+        for(var p:nodes){
+            if(needsWrench(sample.getItem()) && remaining(player)==0)break;
+            var stack=player.getMainHandItem();
+            if(stack.isEmpty()){
+                for(var spare:player.getInventory().items){
+                    if(ItemStack.isSameItemSameComponents(sample,spare)){
+                        player.setItemInHand(InteractionHand.MAIN_HAND,spare.split(Math.min(spare.getCount(),nodes.size()-count)));
+                        break;
+                    }
+                }
+                stack=player.getMainHandItem();
+            }
+            if(!ItemStack.isSameItemSameComponents(stack,sample)||!free(world,p,kind))break;
+            var facing=mounts.face(world,p);
+            var base=p.relative(facing.getOpposite());
+            if(!base.equals(p)&&world.getBlockState(base).canBeReplaced())base=p;
+            var hit=new BlockHitResult(Vec3.atCenterOf(p).relative(facing,-0.5),facing,base,false);
+            var use=new UseOnContext(player,InteractionHand.MAIN_HAND,hit);
+            if(!new BlockPlaceContext(use).getClickedPos().equals(p))break;
+            if(!stack.useOn(use).consumesAction() || world.isEmptyBlock(p))break;
+            count++;
+            if(needsWrench(sample.getItem()) && !player.getAbilities().instabuild)
+                player.getOffhandItem().hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+            if(prev!=null && kind==Kind.ANCHOR && !"Pipe end".equals(WrenchAccess.connectAnchors(world,prev,p)))return -count;
+            if(prev!=null && (kind.pole() || kind.connector())){
+                var a=MultiblockSurface.coreOfAny(world,prev);
+                var b=MultiblockSurface.coreOfAny(world,p);
+                if(!(world.getBlockEntity(a==null?prev:a) instanceof BlockEntityPylonBase first)
+                    || !(world.getBlockEntity(b==null?p:b) instanceof BlockEntityPylonBase second)
+                    || !"Wire end".equals(WiringAccess.connectPoles(world,first,second)))return -count;
+            }
+            prev=p;
+        }
+        return count;
+    }
+}

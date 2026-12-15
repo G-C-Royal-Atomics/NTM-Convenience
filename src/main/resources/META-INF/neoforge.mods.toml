@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="ntmconvenience"
+version="1.3.6"
+displayName="NTM convenience"
+description="NTM settings, route previews and automatic tank selection."
+[[mixins]]
+config="ntmconvenience.mixins.json"
+[[dependencies.ntmconvenience]]
+modId="hbm"
+type="required"
+versionRange="[1.0.0-beta.16,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.ntmconvenience]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+[[dependencies.ntmconvenience]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.249,)"
