@@ -25,6 +25,7 @@ import dev.ntmc.mixin.*;
 @EventBusSubscriber(modid="ntmconvenience")
 public final class Routes {
     enum Kind { LINE, ANCHOR, POLE, MEDIUM, LARGE, CONNECTOR, SUPER_CONNECTOR;
+        boolean mounted(){return this==ANCHOR || connector();}
         boolean connector(){return this==CONNECTOR || this==SUPER_CONNECTOR;}
         boolean pole(){return this==POLE || this==MEDIUM || this==LARGE;} }
     static Kind kind(Item item){
@@ -47,10 +48,11 @@ public final class Routes {
         };
     }
     static boolean free(Level level,BlockPos p,Kind kind){
-        if(level.isOutsideBuildHeight(p)|| !level.getWorldBorder().isWithinBounds(p)||!level.hasChunkAt(p)||!level.isEmptyBlock(p))return false;
+        if(level.isOutsideBuildHeight(p)|| !level.getWorldBorder().isWithinBounds(p)||!level.hasChunkAt(p)||!Surface.open(level,p))return false;
+        if(kind.mounted())return Surface.attached(level,p);
         if(kind.pole()){
             if(!level.getBlockState(p.below()).isFaceSturdy(level,p.below(),Direction.UP))return false;
-            for(int i=1;i<(kind==Kind.LARGE?16:5);i++)if(level.isOutsideBuildHeight(p.above(i))||!level.isEmptyBlock(p.above(i)))return false;
+            for(int i=1;i<(kind==Kind.LARGE?16:5);i++)if(level.isOutsideBuildHeight(p.above(i))||!Surface.open(level,p.above(i)))return false;
         }
         return true;
     }
@@ -157,7 +159,16 @@ public final class Routes {
         }
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var run=held.get(runKey());
-        if(run==null && player.isShiftKeyDown())return;
+        if(run==null && player.isShiftKeyDown()){
+            if(kind.mounted()){
+                var context=new BlockPlaceContext(new UseOnContext(player,event.getHand(),event.getHitVec()));
+                if(!Surface.supports(player.level(),context.getClickedPos(),context.getClickedFace())){
+                    event.setCanceled(true);
+                    event.setCancellationResult(InteractionResult.FAIL);
+                }
+            }
+            return;
+        }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if(!(player.level() instanceof ServerLevel world))return;
@@ -169,8 +180,15 @@ public final class Routes {
             return;
         }
         var hit=event.getHitVec();
-        var anchor=hit.getBlockPos();
-        var side=hit.getDirection();
+        var target=Surface.hit(world,hit.getBlockPos(),hit.getDirection());
+        var anchor=target.base();
+        var side=target.face();
+        if(kind.mounted() && !Surface.supports(world,anchor.relative(side),side)){
+            held.remove(runKey());
+            player.inventoryMenu.broadcastChanges();
+            player.displayClientMessage(Component.translatable("ntmc.failed"),true);
+            return;
+        }
         if(run==null){
             held.set(runKey(),new ConveyorRunData(anchor,side,budget(player,held)));
             player.inventoryMenu.broadcastChanges();
@@ -211,12 +229,13 @@ public final class Routes {
             }
             if(!ItemStack.isSameItemSameComponents(stack,sample)||!free(world,p,kind))break;
             var facing=mounts.face(world,p);
+            if(kind.mounted() && !Surface.supports(world,p,facing))break;
             var base=p.relative(facing.getOpposite());
             if(!base.equals(p)&&world.getBlockState(base).canBeReplaced())base=p;
             var hit=new BlockHitResult(Vec3.atCenterOf(p).relative(facing,-0.5),facing,base,false);
             var use=new UseOnContext(player,InteractionHand.MAIN_HAND,hit);
             if(!new BlockPlaceContext(use).getClickedPos().equals(p))break;
-            if(!stack.useOn(use).consumesAction() || world.isEmptyBlock(p))break;
+            if(!stack.useOn(use).consumesAction() || Surface.open(world,p))break;
             count++;
             if(needsWrench(sample.getItem()) && !player.getAbilities().instabuild)
                 player.getOffhandItem().hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.OFFHAND);

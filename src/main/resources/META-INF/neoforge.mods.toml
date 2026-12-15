@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="ntmconvenience"
-version="1.3.7"
+version="1.3.9"
 displayName="NTM convenience"
 description="NTM settings, route previews and automatic tank selection."
 [[mixins]]

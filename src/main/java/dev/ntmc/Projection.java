@@ -74,7 +74,11 @@ public final class Projection {
         if(kind==null || !(item instanceof BlockItem block))
             return ConveyorRoute.construct(level,volume,type,player,a,face,b,side,budget);
         var hit=net.minecraft.client.Minecraft.getInstance().hitResult;
-        if(hit instanceof net.minecraft.world.phys.BlockHitResult target)side=target.getDirection();
+        if(hit instanceof BlockHitResult target){
+            var surface=Surface.hit(level,target.getBlockPos(),target.getDirection());
+            b=surface.base();
+            side=surface.face();
+        }
         var nodes=NativePath.plan(level,player,a,face,b,side,kind);
         var cells=new HashSet<>(nodes);
         boolean valid=!nodes.isEmpty() && nodes.size()<=budget;
@@ -89,7 +93,7 @@ public final class Projection {
         markers=nodes.isEmpty()?List.of(b.relative(side)):nodes;
         for(var p:cells){
             var state=block.getBlock().defaultBlockState();
-            if(kind.connector())state=state.setValue(com.hbm.blocks.network.ConnectorBlock.FACING,mounts.face(level,p));
+            if(kind.mounted())state=state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING,mounts.face(level,p));
             for(var entry:PipeBlock.PROPERTY_BY_DIRECTION.entrySet()){
                 var property=entry.getValue();
                 if(state.hasProperty(property))state=state.setValue(property,cells.contains(p.relative(entry.getKey())));
