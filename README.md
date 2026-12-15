@@ -8,7 +8,9 @@ Players can construct entire power lines with just two clicks, automatically con
 Entire power lines can also be recolored using Shift + Right Click, with accurate dye consumption and support for all 16 colors. Additional features include improved connected 
 
 textures for paintable pipes and cables, automatic fluid detection for barrels and storage tanks, and fixes for various visual inconsistencies.
-A dedicated configuration menu allows players to customize NTM gameplay mechanics and difficulty 
+A dedicated configuration menu allows players to customize NTM gameplay mechanics and difficulty .
+
+Made with the help of AI
 
 # Links
 
