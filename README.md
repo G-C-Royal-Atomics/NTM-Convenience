@@ -17,3 +17,9 @@ Made with the help of AI
 · NTM Decentralized Edition (port for 1.21.1) - https://github.com/SecretAgent12/NTM-Decentralized-Edition
 
 · HBM Nuclear Tech Mod  (original for 1.7.10) - https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT
+
+# Creators
+
+· Pelmen2223
+
+· ɴᴜᴄʟᴇᴀʀ ɢʀᴀɴᴅꜰᴀᴛʜᴇʀ
