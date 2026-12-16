@@ -6,6 +6,7 @@ import com.hbm.blockentity.machine.storage.*;
 import com.hbm.blocks.multiblock.MultiblockSurface;
 import com.hbm.capability.FluidContainerRows;
 import com.hbm.inventory.fluid.NTMFluids;
+import com.hbm.items.ModItems;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.*;
@@ -20,7 +21,9 @@ public final class Storage {
         var pos=be.getBlockPos();
         Fluid chosen=null;
         var input=be.getItem(2);
-        if(!input.isEmpty()){
+        if(input.is(ModItems.INF_WATER.get()) || input.is(ModItems.INF_WATER_MK2.get())){
+            chosen=NTMFluids.WATER;
+        }else if(!input.isEmpty()){
             var row=FluidContainerRows.full(input);
             chosen=row!=null ? row.fluid().get() : FluidUtil.getFluidContained(input).map(f->f.getFluid()).orElse(null);
         }
