@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value={BlockEntityBarrel.class,BlockEntityMachineFluidTank.class},remap=false)
 abstract class StorageMixin {
-    @Inject(method="tickServer",at=@At("HEAD"))
+    @Inject(method="tickServer()V",at=@At("HEAD"))
     private void ntmc$selectFluid(CallbackInfo ci){
         dev.ntmc.Storage.select((BlockEntityMachineBase)(Object)this);
     }

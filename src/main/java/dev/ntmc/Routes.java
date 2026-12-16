@@ -16,19 +16,31 @@ import net.minecraft.world.item.context.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import com.hbm.blocks.multiblock.MultiblockSurface;
 import com.hbm.blockentity.network.BlockEntityPylonBase;
 import dev.ntmc.mixin.*;
 
-@EventBusSubscriber(modid="ntmconvenience")
 public final class Routes {
     enum Kind { LINE, ANCHOR, POLE, MEDIUM, LARGE, CONNECTOR, SUPER_CONNECTOR;
         boolean mounted(){return this==ANCHOR || connector();}
         boolean connector(){return this==CONNECTOR || this==SUPER_CONNECTOR;}
         boolean pole(){return this==POLE || this==MEDIUM || this==LARGE;} }
+    private static final boolean WIRING=dev.ntmc.compat.Compatibility.enabled("wiring");
+    private static final boolean ANCHORS=dev.ntmc.compat.Compatibility.enabled("anchors");
+    private static boolean supported(Kind kind){
+        if(kind==null)return false;
+        return switch(kind){
+            case LINE -> true;
+            case ANCHOR -> ANCHORS;
+            default -> WIRING;
+        };
+    }
     static Kind kind(Item item){
+        Kind result=detect(item);
+        return supported(result)?result:null;
+    }
+    private static Kind detect(Item item){
         if(!(item instanceof BlockItem bi))return null;
         var b=bi.getBlock();
         if(b instanceof ConnectorBlock)return BuiltInRegistries.ITEM.getKey(item).getPath().equals("red_connector_super")
@@ -92,23 +104,23 @@ public final class Routes {
     static net.minecraft.core.component.DataComponentType<ConveyorRunData> runKey(){return ModDataComponents.CONVEYOR_RUN.get();}
 
     static boolean needsWrench(Item item){
+        Kind type=kind(item);
+        return type==Kind.ANCHOR || type==Kind.LINE && !wire(item);
+    }
+    private static boolean wire(Item item){
         if(!(item instanceof BlockItem block))return false;
         var b=block.getBlock();
-        if(b instanceof FluidDuctBlockBase || b instanceof PneumoTubeBlock ||
-            b instanceof PneumoTubePaintableBlock || b instanceof PneumoPipeAnchorBlock)return true;
-        return switch(BuiltInRegistries.ITEM.getKey(item).getPath()){
-            case "gas_duct","gas_duct_solid","oil_duct","oil_duct_solid","oil_pipe" -> true;
-            default -> false;
-        };
+        return b instanceof CableBlock || b instanceof CableConductorBlockBase ||
+            BuiltInRegistries.ITEM.getKey(item).getPath().contains("cable");
     }
     static int remaining(Player player){
         var tool=player.getOffhandItem();
         if(!tool.is(com.hbm.items.ModItems.WRENCH.get()))return 0;
-        if(player.getAbilities().instabuild || !tool.isDamageableItem())return Integer.MAX_VALUE;
+        if(!Features.on("wear") || player.getAbilities().instabuild || !tool.isDamageableItem())return Integer.MAX_VALUE;
         return Math.max(0,tool.getMaxDamage()-tool.getDamageValue());
     }
     static boolean missingSpool(Player player,Kind kind){
-        return kind!=null && (kind.pole() || kind.connector())
+        return kind!=null && (kind.pole() || kind.connector() || kind==Kind.LINE && wire(player.getMainHandItem().getItem()))
             && !player.getOffhandItem().is(com.hbm.items.ModItems.WIRING_RED_COPPER.get());
     }
     static int budget(Player player,ItemStack stack){
@@ -147,19 +159,12 @@ public final class Routes {
         var held=player.getItemInHand(event.getHand());
         Kind kind=kind(held.getItem());
         if(kind==null)return;
-        if(missingSpool(player,kind)){
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.FAIL);
-            if(!player.level().isClientSide){
+        if(event.getHand()!=InteractionHand.MAIN_HAND)return;
+        if(!player.isShiftKeyDown()){
+            if(!player.level().isClientSide && held.has(runKey())){
                 held.remove(runKey());
                 player.inventoryMenu.broadcastChanges();
-                player.displayClientMessage(Component.translatable("ntmc.spool"),true);
             }
-            return;
-        }
-        if(event.getHand()!=InteractionHand.MAIN_HAND)return;
-        var run=held.get(runKey());
-        if(run==null && player.isShiftKeyDown()){
             if(kind.mounted()){
                 var context=new BlockPlaceContext(new UseOnContext(player,event.getHand(),event.getHitVec()));
                 if(!Surface.supports(player.level(),context.getClickedPos(),context.getClickedFace())){
@@ -169,14 +174,15 @@ public final class Routes {
             }
             return;
         }
+        var run=held.get(runKey());
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if(!(player.level() instanceof ServerLevel world))return;
         boolean pipe=needsWrench(held.getItem());
-        if(pipe && remaining(player)==0){
+        if(missingSpool(player,kind) || pipe && remaining(player)==0){
             held.remove(runKey());
             player.inventoryMenu.broadcastChanges();
-            player.displayClientMessage(Component.translatable("ntmc.wrench"),true);
+            player.displayClientMessage(Component.translatable(pipe?"ntmc.wrench":"ntmc.spool"),true);
             return;
         }
         var hit=event.getHitVec();
@@ -212,6 +218,7 @@ public final class Routes {
         player.displayClientMessage(Component.translatable(count<0?"ntmc.link":"ntmc.done",Math.abs(count),nodes.size()),true);
     }
     static int build(ServerLevel world,Player player,List<BlockPos> nodes,Kind kind,Mounts mounts){
+        if(!supported(kind))return 0;
         int count=0;
         BlockPos prev=null;
         var sample=player.getMainHandItem().copy();
@@ -237,7 +244,7 @@ public final class Routes {
             if(!new BlockPlaceContext(use).getClickedPos().equals(p))break;
             if(!stack.useOn(use).consumesAction() || Surface.open(world,p))break;
             count++;
-            if(needsWrench(sample.getItem()) && !player.getAbilities().instabuild)
+            if(Features.on("wear") && needsWrench(sample.getItem()) && !player.getAbilities().instabuild)
                 player.getOffhandItem().hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.OFFHAND);
             if(prev!=null && kind==Kind.ANCHOR && !"Pipe end".equals(WrenchAccess.connectAnchors(world,prev,p)))return -count;
             if(prev!=null && (kind.pole() || kind.connector())){

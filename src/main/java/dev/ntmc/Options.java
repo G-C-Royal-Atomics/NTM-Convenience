@@ -11,20 +11,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import java.util.*;
 import static dev.ntmc.Settings.*;
 
-@EventBusSubscriber(modid="ntmconvenience",value=Dist.CLIENT)
 public final class Options extends Screen {
     private static Component tr(String key){return Component.translatable("ntmc."+key);}
     @SubscribeEvent public static void menu(ScreenEvent.Init.Post event){
         var mc=Minecraft.getInstance();
         var screen=event.getScreen();
         if(!(screen instanceof TitleScreen) && !(screen instanceof PauseScreen && mc.hasSingleplayerServer()))return;
-        if(!Convenience.flag("keys")){
+        if(dev.ntmc.compat.Compatibility.enabled("keys") && !Convenience.flag("keys")){
             if(Keybinds.GUN_TERTIARY.isDefault() && Keybinds.GUN_SECONDARY.isDefault()){
                 Keybinds.GUN_TERTIARY.setKey(InputConstants.Type.MOUSE.getOrCreate(1));
                 Keybinds.GUN_SECONDARY.setKey(InputConstants.Type.MOUSE.getOrCreate(2));
@@ -33,16 +31,19 @@ public final class Options extends Screen {
             }
             Convenience.save("keys",true);
         }
-        event.addListener(Button.builder(tr("title"),b->mc.setScreen(new Options(screen,"title",Convenience.visit())))
+        event.addListener(Button.builder(tr("title"),b->mc.setScreen(new Options(screen,"title",Features.on("aging")?Convenience.visit():0)))
             .bounds(screen.width-110,screen.height-38,104,20).build());
     }
 
     private final Screen parent;
     private final String page;
     private final int age;
-    private final EnumMap<Settings,Boolean> draft=new EnumMap<>(Settings.class);
-    private final EnumMap<Settings,Boolean> initial=new EnumMap<>(Settings.class);
-    private final EnumMap<Settings,Button> buttons=new EnumMap<>(Settings.class);
+    private final Map<Settings,Boolean> draft=new LinkedHashMap<>();
+    private final Map<Settings,Boolean> initial=new LinkedHashMap<>();
+    private final Map<Settings,Button> buttons=new LinkedHashMap<>();
+    private final Map<String,Boolean> saved=Features.snapshot();
+    private final Map<String,Boolean> choices=new LinkedHashMap<>(saved);
+    private int section;
     private Button apply;
     private Component message;
     private static final ResourceLocation[] WALL=Arrays.stream(new String[]{"","_mossy","_cracked","_broken"})
@@ -53,7 +54,7 @@ public final class Options extends Screen {
         this.parent=parent;
         this.page=page;
         this.age=age;
-        for(var k:Settings.values())initial.put(k,k.read());
+        if(page.equals("modes") || page.equals("mechanics"))for(var k:Settings.values())initial.put(k,k.read());
         draft.putAll(initial);
     }
     private Button button(Component title,int x,int y,int w,Button.OnPress action){
@@ -63,9 +64,37 @@ public final class Options extends Screen {
         int x=width/2,y=height/2;
         buttons.clear();
         if(page.equals("title")){
-            button(tr("modes"),x-94,y-29,188,b->minecraft.setScreen(new Options(this,"modes",age)));
-            button(tr("mechanics"),x-94,y-4,188,b->minecraft.setScreen(new Options(this,"mechanics",age)));
-            button(Component.translatable("gui.back"),x-94,y+33,188,b->onClose());
+            boolean available=dev.ntmc.compat.Compatibility.enabled("settings");
+            button(tr("modes"),x-94,y-48,188,b->minecraft.setScreen(new Options(this,"modes",age))).active=available;
+            button(tr("mechanics"),x-94,y-23,188,b->minecraft.setScreen(new Options(this,"mechanics",age))).active=available;
+            button(tr("addon"),x-94,y+2,188,b->minecraft.setScreen(new Options(this,"addon",age)));
+            button(Component.translatable("gui.back"),x-94,y+43,188,b->onClose());
+            return;
+        }
+        if(page.equals("addon")){
+            int pages=(Features.KEYS.size()+9)/10;
+            button(Component.literal("<"),x-149,y-85,24,b->{section=(section+pages-1)%pages;rebuildWidgets();});
+            button(Component.literal(">"),x+125,y-85,24,b->{section=(section+1)%pages;rebuildWidgets();});
+            for(int i=0;i<10 && section*10+i<Features.KEYS.size();i++){
+                String key=Features.KEYS.get(section*10+i);
+                var label=tr("feature."+key);
+                var btn=button(featureLabel(key),x-149+(i%2)*151,y-62+(i/2)*21,147,b->{
+                    choices.put(key,!choices.get(key));
+                    b.setMessage(featureLabel(key));
+                    message=null;
+                    apply.active=!saved.equals(choices);
+                });
+                btn.setTooltip(Tooltip.create(label.copy().append(" · "+key)));
+            }
+            button(Component.translatable("gui.back"),x-149,y+58,147,b->onClose());
+            apply=button(tr("apply"),x+2,y+58,147,b->{
+                if(Features.save(choices)){
+                    saved.putAll(choices);
+                    b.active=false;
+                    message=tr("saved");
+                }else message=tr("saveError");
+            });
+            apply.active=!saved.equals(choices);
             return;
         }
         int index=0;
@@ -78,6 +107,12 @@ public final class Options extends Screen {
         apply=button(tr("apply"),x+2,y+56,147,b->commit());
         button(Component.translatable("gui.back"),x-149,y+56,147,b->onClose());
         refresh();
+    }
+    private Component featureLabel(String key){
+        boolean on=choices.get(key);
+        String text=tr("feature."+key).getString();
+        if(font.width(text)>116)text=font.plainSubstrByWidth(text,105)+"…";
+        return Component.literal(text+" ").append(Component.literal(on?"[+]":"[–]").withColor(on?0x99ff88:0xffbc88));
     }
     private void refresh(){
         buttons.forEach((k,b)->{
@@ -100,17 +135,17 @@ public final class Options extends Screen {
                 if(yes){
                     draft.putAll(next);
                     var sound=SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath("ntmconvenience","warning"));
-                    minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound,1f,0.6f));
+                    if(Features.on("warningSound"))minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound,1f,0.6f));
                 }
                 minecraft.setScreen(this);
-            },tr("warn"),tr("confirm")));
+            },tr("warn"),tr(Features.on("warningSound")?"confirm":"quiet")));
         } else {draft.putAll(next);refresh();}
     }
     private void commit(){
         for(var k:Settings.values()) if(k!=M328 && draft.get(k)!=initial.get(k)) k.write(draft.get(k));
         initial.putAll(draft);
-        Convenience.save("reload",true);
-        message=tr(minecraft.hasSingleplayerServer()?"resume":"queued");
+        if(Features.on("reload"))Convenience.save("reload",true);
+        message=tr(!Features.on("reload")?"manual":minecraft.hasSingleplayerServer()?"resume":"queued");
         refresh();
     }
     @Override public void onClose(){minecraft.setScreen(parent);}
@@ -125,6 +160,11 @@ public final class Options extends Screen {
         int x=width/2,y=height/2,w=page.equals("title")?106:156;
         g.fill(x-w,y-92,x+w,y+86,0xdb161b1d);
         g.fill(x-w,y-92,x+w,y-90,0xffefa64d);
+        if(page.equals("addon")){
+            g.drawCenteredString(font,title.copy().append("  "+(section+1)+"/"+((Features.KEYS.size()+9)/10)),x,y-78,0xffefba);
+            g.drawCenteredString(font,message==null?tr("restart"):message,x,y+45,0xbaffad);
+            return;
+        }
         g.drawCenteredString(font,title,x,y-78,0xffefba);
         if(message!=null)g.drawCenteredString(font,message,x,y+42,0xbaffad);
     }

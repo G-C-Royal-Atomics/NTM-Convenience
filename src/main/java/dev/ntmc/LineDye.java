@@ -13,11 +13,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import java.util.*;
 
-@EventBusSubscriber(modid="ntmconvenience")
 public final class LineDye {
     static int color(ItemStack stack) {
         int rgb=ColorUtil.getColorFromDye(stack);

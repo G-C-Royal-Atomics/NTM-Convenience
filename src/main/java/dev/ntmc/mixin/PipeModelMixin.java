@@ -21,16 +21,21 @@ abstract class PipeModelMixin {
 
     @Inject(method="<init>",at=@At("RETURN"))
     private void ntmc$liftPort(CallbackInfo ci) {
-        if (frame != null && root.painted() && root.overlay() &&
-                (root.kind() == PaintableDuctModel.Kind.DUCT || root.kind() == PaintableDuctModel.Kind.EXHAUST
-                        || root.kind() == PaintableDuctModel.Kind.CABLE)) {
+        if (dev.ntmc.Features.on("ports") && frame != null && root.painted() && root.overlay()) {
             frame = PortOverlay.lift(frame);
         }
     }
 
-    @Redirect(method="visit",at=@At(value="INVOKE",target="Lcom/hbm/backport/client/blockmodel/BlockStateModelSet;get(Lnet/minecraft/world/level/block/state/BlockState;)Lcom/hbm/backport/client/blockmodel/BlockStateModel;"))
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(
+        method="tubeFrame(Lnet/minecraft/world/level/block/entity/BlockEntity;)Lcom/hbm/backport/client/blockmodel/SimpleModelWrapper;",
+        at=@At(value="INVOKE",target="Lcom/hbm/client/model/PaintableDuctModel$Baked;wrap(Lcom/hbm/backport/client/blockmodel/QuadCollection$Builder;)Lcom/hbm/backport/client/blockmodel/SimpleModelWrapper;"),require=0)
+    private SimpleModelWrapper ntmc$tubePort(SimpleModelWrapper original){
+        return dev.ntmc.Features.on("ports") && root.painted() && root.overlay() ? PortOverlay.lift(original) : original;
+    }
+
+    @Redirect(method="visit(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;Lcom/hbm/client/model/PaintableDuctModel$Baked$PartVisitor;)V",at=@At(value="INVOKE",target="Lcom/hbm/backport/client/blockmodel/BlockStateModelSet;get(Lnet/minecraft/world/level/block/state/BlockState;)Lcom/hbm/backport/client/blockmodel/BlockStateModel;"))
     private BlockStateModel ntmc$copyAt(BlockStateModelSet models, BlockState copy,
             BlockAndTintGetter view, BlockPos pos, RandomSource random, @Coerce Object visitor) {
-        return ConnectedFacade.resolve(models,copy,view,pos);
+        return dev.ntmc.Features.on("facades") ? ConnectedFacade.resolve(models,copy,view,pos) : models.get(copy);
     }
 }

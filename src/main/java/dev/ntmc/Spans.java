@@ -18,7 +18,7 @@ final class Spans {
         double z=(sz>0?a.getZ()+1-start.z:start.z-a.getZ())*tz;
         BlockPos p=a;
         int height=kind==Routes.Kind.LARGE?12:kind.pole()?3:0;
-        int allowance=kind.mounted()?2:0;
+        int allowance=kind==Routes.Kind.ANCHOR && Features.on("fourBlocks")?4:kind.mounted()?2:0;
         while(!p.equals(b)){
             double t=Math.min(x,Math.min(y,z))+1e-9;
             if(x<=t){p=p.offset(sx,0,0);x+=tx;}
