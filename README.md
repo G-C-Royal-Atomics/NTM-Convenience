@@ -18,6 +18,10 @@ Made with the help of AI
 
 · HBM Nuclear Tech Mod  (original for 1.7.10) - https://github.com/HbmMods/Hbm-s-Nuclear-Tech-GIT
 
+· InvTweaksRefoxed  (compat mod) - https://github.com/JDKDigital/InvTweaksRefoxed
+
+· Inventorysorter  (compat mod) - https://github.com/cpw/inventorysorter
+
 # Creators
 
 · Pelmen2223
