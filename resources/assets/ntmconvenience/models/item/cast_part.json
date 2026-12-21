@@ -1,0 +1,137 @@
+{
+  "parent": "ntmconvenience:item/cast_mechanism",
+  "overrides": [
+    {
+      "predicate": {
+        "ntmconvenience:shape": 1
+      },
+      "model": "ntmconvenience:item/cast_mechanism"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 2
+      },
+      "model": "ntmconvenience:item/cast_barrel_light"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 3
+      },
+      "model": "ntmconvenience:item/cast_barrel_heavy"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 4
+      },
+      "model": "ntmconvenience:item/cast_grip"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 5
+      },
+      "model": "ntmconvenience:item/cast_receiver_light"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 6
+      },
+      "model": "ntmconvenience:item/cast_receiver_heavy"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 7
+      },
+      "model": "ntmconvenience:item/cast_stock"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 8
+      },
+      "model": "ntmconvenience:item/cast_block"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 9
+      },
+      "model": "ntmconvenience:item/cast_ingot"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 10
+      },
+      "model": "ntmconvenience:item/cast_billet"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 11
+      },
+      "model": "ntmconvenience:item/cast_blade"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 12
+      },
+      "model": "ntmconvenience:item/cast_blades"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 13
+      },
+      "model": "ntmconvenience:item/cast_c50"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 14
+      },
+      "model": "ntmconvenience:item/cast_c9"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 15
+      },
+      "model": "ntmconvenience:item/cast_nugget"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 16
+      },
+      "model": "ntmconvenience:item/cast_pipe"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 17
+      },
+      "model": "ntmconvenience:item/cast_plate"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 18
+      },
+      "model": "ntmconvenience:item/cast_plate_cast"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 19
+      },
+      "model": "ntmconvenience:item/cast_shell"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 20
+      },
+      "model": "ntmconvenience:item/cast_stamp"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 21
+      },
+      "model": "ntmconvenience:item/cast_wire"
+    },
+    {
+      "predicate": {
+        "ntmconvenience:shape": 22
+      },
+      "model": "ntmconvenience:item/cast_wire_dense"
+    }
+  ]
+}

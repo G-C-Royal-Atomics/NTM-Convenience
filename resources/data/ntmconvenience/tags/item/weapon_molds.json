@@ -1,0 +1,40 @@
+{
+  "values": [
+    {
+      "id": "hbm:mold_barrel_heavy",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_barrel_light",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_c50",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_c9",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_grip",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_mechanism",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_receiver_heavy",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_receiver_light",
+      "required": false
+    },
+    {
+      "id": "hbm:mold_stock",
+      "required": false
+    }
+  ]
+}
