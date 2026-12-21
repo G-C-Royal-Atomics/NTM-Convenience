@@ -8,9 +8,9 @@ Players can construct entire power lines with just two clicks, automatically con
 Entire power lines can also be recolored using Shift + Right Click, with accurate dye consumption and support for all 16 colors. Additional features include improved connected 
 
 textures for paintable pipes and cables, automatic fluid detection for barrels and storage tanks, and fixes for various visual inconsistencies.
-A dedicated configuration menu allows players to customize NTM gameplay mechanics and difficulty .
+A dedicated configuration menu allows players to customize NTM gameplay mechanics and difficulty. Players can also create their own recipes (CraftTweaker is required) and their own fluids using the graphical editor available in the same menu.
 
-Made with the help of AI
+Made with the help of AI (Astra 6.3)
 
 # Links
 
@@ -21,6 +21,8 @@ Made with the help of AI
 · InvTweaksRefoxed  (compat mod) - https://github.com/JDKDigital/InvTweaksRefoxed
 
 · Inventorysorter  (compat mod) - https://github.com/cpw/inventorysorter
+
+· CraftTweaker  (A mod for creating your own crafts (optional)) - https://github.com/CraftTweaker/CraftTweaker
 
 # Creators
 
