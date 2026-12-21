@@ -18,13 +18,22 @@ import java.util.Properties;
 public final class Convenience {
     public Convenience(net.neoforged.bus.api.IEventBus bus){
         PlayerStats.register(bus);
+        CustomFluids.register(bus);
+        bus.addListener(FluidAssets::add);
+        Casting.register(bus);
+        ConstructionWand.register(bus);
+        WideRitual.register(bus);
+        SawRecipe.register(bus);
         if(Compatibility.enabled("damage"))NeoForge.EVENT_BUS.register(PlayerStats.class);
         if(Compatibility.enabled("dye"))NeoForge.EVENT_BUS.register(LineDye.class);
         if(Compatibility.enabled("routes"))NeoForge.EVENT_BUS.register(Routes.class);
-        if(FMLEnvironment.dist==Dist.CLIENT)Client.register();
+        if(FMLEnvironment.dist==Dist.CLIENT)Client.register(bus);
     }
     private static final class Client {
-        static void register(){
+        static void register(net.neoforged.bus.api.IEventBus bus){
+            bus.addListener(CastPartsTab::build);
+            NeoForge.EVENT_BUS.register(CastPartsTab.class);
+            NeoForge.EVENT_BUS.register(WandPreview.class);
             NeoForge.EVENT_BUS.register(Options.class);
             if(Compatibility.enabled("preview"))NeoForge.EVENT_BUS.register(Projection.class);
         }

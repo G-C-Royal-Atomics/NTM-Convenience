@@ -1,4 +1,6 @@
 package dev.ntmc;
+import com.hbm.blocks.network.*;
+import com.hbm.blocks.network.pneumatic.*;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,14 +23,23 @@ record Surface(BlockPos base, Direction face) {
         if(grass(level.getBlockState(base)))base=base.below();
         return new Surface(base,Direction.UP);
     }
-    static boolean supports(Level level,BlockPos p,Direction face){
+    static boolean supports(Level level,BlockPos p,Direction face,Routes.Kind kind){
         var base=p.relative(face.getOpposite());
         if(!level.hasChunkAt(base) || level.isOutsideBuildHeight(base))return false;
         var state=level.getBlockState(base);
-        return !state.canBeReplaced() && state.isFaceSturdy(level,base,face);
+        if(state.canBeReplaced())return false;
+        var b=state.getBlock();
+        if(b instanceof CableBlock || b instanceof CableConductorBlockBase)return kind.connector();
+        if(b instanceof PneumoTubeBlock || b instanceof PneumoTubePaintableBlock)return kind==Routes.Kind.PNEUMATIC;
+        if(b instanceof FluidPipeAnchorBlock)return false;
+        if(b instanceof FluidDuctBlockBase){
+            boolean exhaust=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getPath().contains("exhaust");
+            return kind==(exhaust?Routes.Kind.EXHAUST:Routes.Kind.ANCHOR);
+        }
+        return state.isFaceSturdy(level,base,face);
     }
-    static boolean attached(Level level,BlockPos p){
-        for(Direction d:Direction.values())if(supports(level,p,d))return true;
+    static boolean attached(Level level,BlockPos p,Routes.Kind kind){
+        for(Direction d:Direction.values())if(supports(level,p,d,kind))return true;
         return false;
     }
 }

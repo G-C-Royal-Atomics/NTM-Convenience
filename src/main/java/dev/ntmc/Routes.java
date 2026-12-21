@@ -22,8 +22,9 @@ import com.hbm.blockentity.network.BlockEntityPylonBase;
 import dev.ntmc.mixin.*;
 
 public final class Routes {
-    enum Kind { LINE, ANCHOR, POLE, MEDIUM, LARGE, CONNECTOR, SUPER_CONNECTOR;
-        boolean mounted(){return this==ANCHOR || connector();}
+    enum Kind { LINE, ANCHOR, EXHAUST, PNEUMATIC, POLE, MEDIUM, LARGE, CONNECTOR, SUPER_CONNECTOR;
+        boolean anchor(){return this==ANCHOR||this==EXHAUST||this==PNEUMATIC;}
+        boolean mounted(){return anchor() || connector();}
         boolean connector(){return this==CONNECTOR || this==SUPER_CONNECTOR;}
         boolean pole(){return this==POLE || this==MEDIUM || this==LARGE;} }
     private static final boolean WIRING=dev.ntmc.compat.Compatibility.enabled("wiring");
@@ -32,7 +33,7 @@ public final class Routes {
         if(kind==null)return false;
         return switch(kind){
             case LINE -> true;
-            case ANCHOR -> ANCHORS;
+            case ANCHOR,EXHAUST,PNEUMATIC -> ANCHORS;
             default -> WIRING;
         };
     }
@@ -48,7 +49,9 @@ public final class Routes {
         if(b instanceof PylonLargeBlock)return Kind.LARGE;
         if(b instanceof PylonMediumBlock)return Kind.MEDIUM;
         if(b instanceof PylonBlock)return Kind.POLE;
-        if(b instanceof FluidPipeAnchorBlock || b instanceof PneumoPipeAnchorBlock)return Kind.ANCHOR;
+        if(b instanceof ExhaustPipeAnchorBlock)return Kind.EXHAUST;
+        if(b instanceof PneumoPipeAnchorBlock)return Kind.PNEUMATIC;
+        if(b instanceof FluidPipeAnchorBlock)return Kind.ANCHOR;
         if(b instanceof CableBlock || b instanceof CableConductorBlockBase ||
            b instanceof FluidPipeBlock || b instanceof FluidDuctGaugeBlock || b instanceof FluidDuctPaintableBlock ||
            b instanceof PneumoTubeBlock || b instanceof PneumoTubePaintableBlock)return Kind.LINE;
@@ -61,7 +64,7 @@ public final class Routes {
     }
     static boolean free(Level level,BlockPos p,Kind kind){
         if(level.isOutsideBuildHeight(p)|| !level.getWorldBorder().isWithinBounds(p)||!level.hasChunkAt(p)||!Surface.open(level,p))return false;
-        if(kind.mounted())return Surface.attached(level,p);
+        if(kind.mounted())return Surface.attached(level,p,kind);
         if(kind.pole()){
             if(!level.getBlockState(p.below()).isFaceSturdy(level,p.below(),Direction.UP))return false;
             for(int i=1;i<(kind==Kind.LARGE?16:5);i++)if(level.isOutsideBuildHeight(p.above(i))||!Surface.open(level,p.above(i)))return false;
@@ -105,7 +108,7 @@ public final class Routes {
 
     static boolean needsWrench(Item item){
         Kind type=kind(item);
-        return type==Kind.ANCHOR || type==Kind.LINE && !wire(item);
+        return type!=null && type.anchor() || type==Kind.LINE && !wire(item);
     }
     private static boolean wire(Item item){
         if(!(item instanceof BlockItem block))return false;
@@ -167,7 +170,7 @@ public final class Routes {
             }
             if(kind.mounted()){
                 var context=new BlockPlaceContext(new UseOnContext(player,event.getHand(),event.getHitVec()));
-                if(!Surface.supports(player.level(),context.getClickedPos(),context.getClickedFace())){
+                if(!Surface.supports(player.level(),context.getClickedPos(),context.getClickedFace(),kind)){
                     event.setCanceled(true);
                     event.setCancellationResult(InteractionResult.FAIL);
                 }
@@ -189,7 +192,7 @@ public final class Routes {
         var target=Surface.hit(world,hit.getBlockPos(),hit.getDirection());
         var anchor=target.base();
         var side=target.face();
-        if(kind.mounted() && !Surface.supports(world,anchor.relative(side),side)){
+        if(kind.mounted() && !Surface.supports(world,anchor.relative(side),side,kind)){
             held.remove(runKey());
             player.inventoryMenu.broadcastChanges();
             player.displayClientMessage(Component.translatable("ntmc.failed"),true);
@@ -236,7 +239,7 @@ public final class Routes {
             }
             if(!ItemStack.isSameItemSameComponents(stack,sample)||!free(world,p,kind))break;
             var facing=mounts.face(world,p);
-            if(kind.mounted() && !Surface.supports(world,p,facing))break;
+            if(kind.mounted() && !Surface.supports(world,p,facing,kind))break;
             var base=p.relative(facing.getOpposite());
             if(!base.equals(p)&&world.getBlockState(base).canBeReplaced())base=p;
             var hit=new BlockHitResult(Vec3.atCenterOf(p).relative(facing,-0.5),facing,base,false);
@@ -246,7 +249,7 @@ public final class Routes {
             count++;
             if(Features.on("wear") && needsWrench(sample.getItem()) && !player.getAbilities().instabuild)
                 player.getOffhandItem().hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.OFFHAND);
-            if(prev!=null && kind==Kind.ANCHOR && !"Pipe end".equals(WrenchAccess.connectAnchors(world,prev,p)))return -count;
+            if(prev!=null && kind.anchor() && !"Pipe end".equals(WrenchAccess.connectAnchors(world,prev,p)))return -count;
             if(prev!=null && (kind.pole() || kind.connector())){
                 var a=MultiblockSurface.coreOfAny(world,prev);
                 var b=MultiblockSurface.coreOfAny(world,p);

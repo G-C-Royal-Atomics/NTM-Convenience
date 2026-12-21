@@ -65,10 +65,15 @@ public final class Options extends Screen {
         buttons.clear();
         if(page.equals("title")){
             boolean available=dev.ntmc.compat.Compatibility.enabled("settings");
-            button(tr("modes"),x-94,y-48,188,b->minecraft.setScreen(new Options(this,"modes",age))).active=available;
-            button(tr("mechanics"),x-94,y-23,188,b->minecraft.setScreen(new Options(this,"mechanics",age))).active=available;
-            button(tr("addon"),x-94,y+2,188,b->minecraft.setScreen(new Options(this,"addon",age)));
-            button(Component.translatable("gui.back"),x-94,y+43,188,b->onClose());
+            button(tr("modes"),x-94,y-64,188,b->minecraft.setScreen(new Options(this,"modes",age))).active=available;
+            button(tr("mechanics"),x-94,y-43,188,b->minecraft.setScreen(new Options(this,"mechanics",age))).active=available;
+            button(tr("addon"),x-94,y-22,188,b->minecraft.setScreen(new Options(this,"addon",age)));
+            if(net.neoforged.fml.ModList.get().isLoaded("crafttweaker"))button(Component.literal("Рецепты машин NTM"),x-94,y-1,188,b->minecraft.setScreen(new RecipeEditor(this)));
+            button(Component.literal("Жидкости NTM"),x-94,y+20,188,b->minecraft.setScreen(new FluidScreen(this)));
+            var cinema=net.neoforged.fml.ModList.get().getModContainerById("ntmcinematic");
+            cinema.ifPresent(mod->mod.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class).ifPresent(factory->
+                button(Component.literal("NTM Cinematic"),x-94,y+41,188,b->minecraft.setScreen(factory.createScreen(mod,this)))));
+            button(Component.translatable("gui.back"),x-94,y+62,188,b->onClose());
             return;
         }
         if(page.equals("addon")){

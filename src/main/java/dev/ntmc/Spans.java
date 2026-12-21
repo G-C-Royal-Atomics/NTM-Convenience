@@ -18,7 +18,7 @@ final class Spans {
         double z=(sz>0?a.getZ()+1-start.z:start.z-a.getZ())*tz;
         BlockPos p=a;
         int height=kind==Routes.Kind.LARGE?12:kind.pole()?3:0;
-        int allowance=kind==Routes.Kind.ANCHOR && Features.on("fourBlocks")?4:kind.mounted()?2:0;
+        int allowance=kind.anchor() && Features.on("fourBlocks")?4:kind.mounted()?2:0;
         while(!p.equals(b)){
             double t=Math.min(x,Math.min(y,z))+1e-9;
             if(x<=t){p=p.offset(sx,0,0);x+=tx;}
@@ -50,7 +50,7 @@ final class Spans {
                 double cost=current.cost+Math.sqrt(x*x+y*y+z*z);
                 if(cost>=256 || cost>=costs.getOrDefault(next,Double.MAX_VALUE))continue;
                 if(!free.computeIfAbsent(next,p->Routes.free(level,p,kind)))continue;
-                if(!Surface.supports(level,next,mounts.first()))cost+=0.0000001;
+                if(!Surface.supports(level,next,mounts.first(),kind))cost+=0.0000001;
                 if(cost>=costs.getOrDefault(next,Double.MAX_VALUE))continue;
                 costs.put(next,cost);
                 queue.add(new Step(next,cost,cost+Math.sqrt(next.distSqr(to)),current));
@@ -60,9 +60,9 @@ final class Spans {
     }
     static List<BlockPos> plan(Level world,BlockPos start,BlockPos end,Routes.Kind kind,Mounts mounts){
         if(!Routes.free(world,start,kind)||!Routes.free(world,end,kind))return List.of();
-        if(kind.mounted() && (!Surface.supports(world,start,mounts.first()) || !Surface.supports(world,end,mounts.last())))return List.of();
+        if(kind.mounted() && (!Surface.supports(world,start,mounts.first(),kind) || !Surface.supports(world,end,mounts.last(),kind)))return List.of();
         if(start.equals(end))return List.of(start);
-        int range=switch(kind){case ANCHOR,CONNECTOR->10;case LARGE,SUPER_CONNECTOR->100;case MEDIUM->45;default->25;};
+        int range=switch(kind){case ANCHOR,EXHAUST,PNEUMATIC,CONNECTOR->10;case LARGE,SUPER_CONNECTOR->100;case MEDIUM->45;default->25;};
         int min=kind==Routes.Kind.LARGE?6:1;
         if(kind.pole() && horizontalSqr(start,end)<min*min)return List.of();
         double distance=Math.sqrt(mounts.distanceSqr(world,start,end));
