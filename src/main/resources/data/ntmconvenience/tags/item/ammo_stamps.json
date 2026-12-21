@@ -1,0 +1,36 @@
+{
+  "values": [
+    {
+      "id": "hbm:stamp_357",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_44",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_50",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_9",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_desh_357",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_desh_44",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_desh_50",
+      "required": false
+    },
+    {
+      "id": "hbm:stamp_desh_9",
+      "required": false
+    }
+  ]
+}

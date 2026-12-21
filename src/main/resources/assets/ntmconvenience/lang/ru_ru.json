@@ -1,4 +1,16 @@
 {
+  "item.ntmconvenience.construction_wand": "Строительная палочка",
+  "ntmc.wand.help": "Творческий режим • Shift + ПКМ по блоку — образец",
+  "ntmc.wand.air": "Shift + ПКМ в воздухе — выбрать воздух для очистки",
+  "ntmc.wand.reset": "ПКМ по двум углам — заполнить, в воздухе — отменить",
+  "ntmc.wand.material": "Материал — %s",
+  "ntmc.wand.first": "Первый угол — %s",
+  "ntmc.wand.cancel": "Выделение снято",
+  "ntmc.wand.choose": "Выбери материал через Shift + ПКМ",
+  "ntmc.wand.limit": "Объём %s превышает лимит мира %s",
+  "ntmc.wand.unloaded": "Часть области не загружена или за пределами высоты",
+  "ntmc.wand.protected": "Нет доступа к блоку %s",
+  "ntmc.wand.done": "Изменено блоков — %s",
   "ntmc.title": "Настройки NTM",
   "ntmc.modes": "Режимы",
   "ntmc.mechanics": "Механики",
@@ -67,5 +79,6 @@
   "ntmc.saved": "Сохранено. Перезапустите игру.",
   "ntmc.saveError": "Ошибка записи конфига.",
   "ntmc.quiet": "Включатся Expensive, Rampant и 528.",
-  "ntmc.manual": "Перезагрузите мир."
+  "ntmc.manual": "Перезагрузите мир.",
+  "item.ntmconvenience.cast_part": "Литая деталь"
 }
