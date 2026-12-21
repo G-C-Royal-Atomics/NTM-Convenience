@@ -1,1 +1,0 @@
-{"plugin":"dev.ntmc.compat.Compatibility","required":true,"minVersion":"0.8","package":"dev.ntmc.mixin","compatibilityLevel":"JAVA_21","mixins":["RefoxedMixin"],"client":["RefoxedClientMixin"],"injectors":{"defaultRequire":1}}
